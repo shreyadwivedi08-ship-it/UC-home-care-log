@@ -19,13 +19,29 @@ import type {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const entries: ServiceLogEntry[] = Array.isArray(body?.entries) ? body.entries : [];
-    const city: string = typeof body?.city === "string" ? body.city : "Delhi NCR";
+    const ALLOWED_HOUSEHOLDS: HouseholdType[] = [
+      "Solo Renter",
+      "Working Couple",
+      "Nuclear Family",
+      "Living with Parents",
+      "Joint Family",
+      "Family with Kids & Pets",
+    ];
     const householdType: HouseholdType =
-      body?.householdType === "Solo Renter" ||
-      body?.householdType === "Nuclear Family" ||
-      body?.householdType === "Living with Parents"
+      typeof body?.householdType === "string" &&
+      ALLOWED_HOUSEHOLDS.includes(body.householdType as HouseholdType)
+        ? (body.householdType as HouseholdType)
+        : "Nuclear Family";
+
+    const cityAqi =
+      typeof body?.aqi === "number" && Number.isFinite(body.aqi)
+        ? Math.round(body.aqi)
+        : null;
+    const aqiCategory =
+      typeof body?.aqiCategory === "string" ? body.aqiCategory : "";
+    const aqiContext = cityAqi
+      ? `Current Air Quality: AQI ${cityAqi} (${aqiCategory || "measured"}). When AQI is 150 or higher, factor dust and pollution into sofa/carpet cleaning, AC filter descaling, or kitchen exhaust suggestions where relevant.`
+      : "";
         ? body.householdType
         : "Nuclear Family";
     const dismissedCategories: string[] = Array.isArray(body?.dismissedCategories)
