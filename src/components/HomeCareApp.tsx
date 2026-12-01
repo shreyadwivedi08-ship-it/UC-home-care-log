@@ -1535,4 +1535,410 @@ export default function HomeCareApp() {
                           <h3 className="text-[14px] font-bold text-[#161616]">
                             {cat.name}
                           </h3>
-                          <span className="text-[10
+                          <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#F6F6F7] text-[#444]">
+                            {cat.cycleLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11.5px] text-[#6E6E73] mt-0.5">
+                          Peak: {cat.seasonalPeaks.join(" · ")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {cat.examples.map((ex) => (
+                        <span
+                          key={ex}
+                          className="text-[11px] bg-[#F8F8F9] border border-neutral-200/70 text-[#333] px-2 py-0.5 rounded-lg"
+                        >
+                          {ex}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ==================== ABOUT MVP / GUARDRAILS TAB ==================== */}
+          {activeTab === "about" && (
+            <div className="px-4 pt-5 pb-6 space-y-4">
+              <div>
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FDEEEB] text-[#C54E3C]">
+                  Consumer Growth MVP · BO 1
+                </span>
+                <h2 className="text-[20px] font-extrabold text-[#161616] mt-2">
+                  My Home Care Log & Smart Maintenance Tracker
+                </h2>
+                <p className="text-[12.5px] text-[#555] mt-1 leading-relaxed">
+                  Designed to improve{" "}
+                  <strong>90-Day Core Repeat Booking Rate</strong> by turning
+                  post-visit silence into timely, spam-free cross-category
+                  recall (<strong>PO 1.1</strong> & <strong>PO 1.2</strong>).
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#F7F7F8] p-4 space-y-2.5 text-[12.5px] text-[#333]">
+                <h3 className="font-bold text-[#161616] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#E16956]" />
+                  What Makes It AI-Native
+                </h3>
+                <p>
+                  <strong>1. Zero-Form 1-Line Ingestion:</strong> Parses messy
+                  English or Hinglish notes into structured UC vs. Local
+                  timeline records automatically.
+                </p>
+                <p>
+                  <strong>2. Contextual Cross-Category Reasoning:</strong>{" "}
+                  Connects logged history, city seasonality, live AQI, and
+                  household profile to surface max 2 non-spammy reminders inside
+                  90 days—never nagging for recently completed jobs.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2 text-[12.5px] text-emerald-950">
+                <h3 className="font-bold flex items-center gap-1.5 text-emerald-900">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                  MVP Guardrails & Privacy
+                </h3>
+                <ul className="list-disc pl-4 space-y-1">
+                  <li>
+                    Does <strong>not</strong> scrape Urban Company or access
+                    private accounts.
+                  </li>
+                  <li>
+                    Does <strong>not</strong> book slots, message pros, or quote
+                    live prices.
+                  </li>
+                  <li>
+                    Collects <strong>zero PII</strong> (no name, email, phone,
+                    or street address)—saved only locally in your browser.
+                  </li>
+                  <li>
+                    No discounts, coupons, or cashback levers—pure customer-side
+                    recall.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ==================== STICKY BOTTOM NAV ==================== */}
+        <nav className="sticky bottom-0 left-0 right-0 bg-white border-t border-neutral-200/80 px-2 py-2 flex items-center justify-around z-30">
+          {[
+            { id: "home", label: "Home", icon: Home },
+            { id: "log", label: "Care Log", icon: ClipboardList },
+            { id: "catalog", label: "Catalog", icon: LayoutGrid },
+            { id: "about", label: "About", icon: ShieldCheck },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
+                  active
+                    ? "text-[#161616]"
+                    : "text-[#8E8E93] hover:text-[#444]"
+                }`}
+              >
+                <Icon
+                  className={`w-5 h-5 ${
+                    active ? "stroke-[2.4]" : "stroke-[1.8]"
+                  }`}
+                />
+                <span
+                  className={`text-[10.5px] ${
+                    active ? "font-bold text-[#161616]" : "font-medium"
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* ==================== TILE QUICK-LOG & EXPLORE SHEET ==================== */}
+        {selectedTile && (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="w-full max-w-[430px] bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto shadow-2xl">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#F6F6F7] flex items-center justify-center shrink-0">
+                    <CategoryIcon id={selectedTile.id} className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-[16px] font-extrabold text-[#161616] leading-tight">
+                      {selectedTile.name}
+                    </h3>
+                    <p className="text-[11.5px] text-[#6E6E73] mt-0.5">
+                      Typical cycle: {selectedTile.cycleLabel}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTile(null)}
+                  className="p-1 text-neutral-500 hover:text-neutral-800"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* 1. Service selection */}
+              <div className="mb-4">
+                <p className="text-[12px] font-bold text-[#555] mb-2">
+                  Which service did you get done?
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedTile.examples.map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      onClick={() => setTileService(ex)}
+                      className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition ${
+                        tileService === ex
+                          ? "bg-[#161616] text-white border-[#161616]"
+                          : "bg-white text-[#333] border-neutral-200 hover:border-neutral-400"
+                      }`}
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Provider toggle */}
+              <div className="mb-4">
+                <p className="text-[12px] font-bold text-[#555] mb-2">
+                  Booked through
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["Urban Company", "Local / Offline"] as const).map((prov) => (
+                    <button
+                      key={prov}
+                      type="button"
+                      onClick={() => setTileProvider(prov)}
+                      className={`py-2 px-3 rounded-xl text-[12.5px] font-semibold border transition ${
+                        tileProvider === prov
+                          ? "bg-[#FDEEEB] text-[#C54E3C] border-[#E16956]"
+                          : "bg-white text-[#333] border-neutral-200"
+                      }`}
+                    >
+                      {prov}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. When */}
+              <div className="mb-4">
+                <p className="text-[12px] font-bold text-[#555] mb-2">
+                  When was it done?
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {WHEN_OPTIONS.map((opt, idx) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setTileWhenIdx(idx)}
+                      className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition ${
+                        tileWhenIdx === idx
+                          ? "bg-[#161616] text-white border-[#161616]"
+                          : "bg-white text-[#333] border-neutral-200 hover:border-neutral-400"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live Next-Due Preview */}
+              <div className="mb-4 rounded-xl bg-[#F7F7F8] px-3 py-2 flex items-center justify-between text-[12px]">
+                <span className="text-[#6E6E73]">Next care status:</span>
+                <span className="font-bold text-[#0F7B53]">
+                  {selectedTilePreview}
+                </span>
+              </div>
+
+              {/* Primary & Secondary CTAs */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleSaveTileLog}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#161616] hover:bg-[#303030] text-white text-[13px] font-semibold transition flex items-center justify-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Save to Home Care Log</span>
+                </button>
+                <a
+                  href={
+                    selectedTile.exploreUrl || "https://www.urbancompany.com"
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#F6F6F7] hover:bg-neutral-200/80 text-[#161616] text-[12.5px] font-semibold transition flex items-center justify-center gap-1.5"
+                >
+                  <span>Need to book this? Explore on UC</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== CITY & HOUSEHOLD SHEET ==================== */}
+        {showContextSheet && (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="w-full max-w-[430px] bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-[16px] font-extrabold text-[#161616]">
+                  Home Context (No Address Needed)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowContextSheet(false)}
+                  className="p-1 text-neutral-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mb-4">
+                <p className="text-[12px] font-bold text-[#555] mb-2">
+                  City (for local season & AQI)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {CITIES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => handleSaveContext(c, householdType)}
+                      className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition ${
+                        city === c
+                          ? "bg-[#161616] text-white border-[#161616]"
+                          : "bg-white text-[#333] border-neutral-200 hover:border-neutral-400"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Custom City Input */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (customCityInput.trim()) {
+                      handleSaveContext(customCityInput.trim(), householdType);
+                      setCustomCityInput("");
+                    }
+                  }}
+                  className="mt-2.5 flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={customCityInput}
+                    onChange={(e) => setCustomCityInput(e.target.value)}
+                    placeholder="Other Indian city (e.g., Kochi, Indore)..."
+                    className="flex-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-[12px] focus:outline-none focus:border-[#161616]"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-neutral-100 hover:bg-neutral-200 text-[#161616] text-[12px] font-semibold px-3 py-1.5 transition"
+                  >
+                    Set
+                  </button>
+                </form>
+              </div>
+
+              <div>
+                <p className="text-[12px] font-bold text-[#555] mb-2">
+                  Household Profile
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  {HOUSEHOLD_TYPES.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => handleSaveContext(city, h)}
+                      className={`px-3.5 py-2.5 rounded-xl text-left text-[13px] font-semibold border flex items-center justify-between ${
+                        householdType === h
+                          ? "bg-[#FDEEEB] text-[#C54E3C] border-[#E16956]"
+                          : "bg-white text-[#222] border-neutral-200"
+                      }`}
+                    >
+                      <span>{h}</span>
+                      {householdType === h && <Check className="w-4 h-4" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== SAMPLE HOUSEHOLD SHEET ==================== */}
+        {showDemoSheet && (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="w-full max-w-[430px] bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto shadow-2xl">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="text-[16px] font-extrabold text-[#161616]">
+                  Try a Sample Household
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoSheet(false)}
+                  className="p-1 text-neutral-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-[12px] text-[#6E6E73] mb-4">
+                Simulates how completed UC bookings auto-populate in-app
+                alongside local jobs.
+              </p>
+
+              <div className="space-y-2.5">
+                {DEMO_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleLoadPreset(preset)}
+                    className="w-full text-left rounded-2xl border border-neutral-200 hover:border-[#E16956] p-3.5 transition"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[13.5px] font-bold text-[#161616]">
+                        {preset.label}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#C54E3C]">
+                        Load →
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
+                      {preset.summary}
+                    </p>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="mt-4 w-full py-2.5 rounded-xl bg-[#F6F6F7] text-[12.5px] font-semibold text-[#444] hover:bg-neutral-200 transition"
+              >
+                Start Fresh (Empty Log)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
