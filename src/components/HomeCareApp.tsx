@@ -27,6 +27,7 @@ import {
   Clock,
   Check,
   Layers,
+  Plus,
 } from "lucide-react";
 import catalog from "@/data/uc_core_catalog.json";
 import type {
@@ -53,7 +54,10 @@ interface CityAqiInfo {
   source: "live" | "typical";
 }
 
-const CITY_GEO: Record<string, { lat: number; lon: number; fallbackAqi: number }> = {
+const CITY_GEO: Record<
+  string,
+  { lat: number; lon: number; fallbackAqi: number }
+> = {
   "Delhi NCR": { lat: 28.6139, lon: 77.209, fallbackAqi: 285 },
   Mumbai: { lat: 19.076, lon: 72.8777, fallbackAqi: 135 },
   Bangalore: { lat: 12.9716, lon: 77.5946, fallbackAqi: 82 },
@@ -67,6 +71,84 @@ const CITY_GEO: Record<string, { lat: number; lon: number; fallbackAqi: number }
   Ahmedabad: { lat: 23.0225, lon: 72.5714, fallbackAqi: 164 },
   Lucknow: { lat: 26.8467, lon: 80.9462, fallbackAqi: 228 },
 };
+
+const BASE_CYCLE_MONTHS: Record<CategoryId, number> = {
+  womens_salon: 1,
+  mens_salon: 1,
+  bathroom_kitchen_clean: 2,
+  plumber_electrician: 4,
+  sofa_carpet_clean: 6,
+  ro_purifier: 6,
+  ac_appliance_care: 6,
+  pest_control: 6,
+};
+
+const WHEN_OPTIONS = [
+  { label: "This week", monthsAgo: 0.25 },
+  { label: "2 weeks ago", monthsAgo: 0.5 },
+  { label: "Last month", monthsAgo: 1 },
+  { label: "3 months ago", monthsAgo: 3 },
+  { label: "6 months ago", monthsAgo: 6 },
+];
+
+function computeGoodUntilLabel(
+  categoryId: CategoryId,
+  monthsAgo: number,
+  serviceTitle = "",
+  householdType = ""
+): string {
+  const safeMonthsAgo =
+    Number.isFinite(monthsAgo) && monthsAgo >= 0 ? monthsAgo : 0;
+  const title = serviceTitle.toLowerCase();
+  let cycle = BASE_CYCLE_MONTHS[categoryId] ?? 3;
+
+  if (categoryId === "ac_appliance_care") {
+    if (title.includes("geyser") || title.includes("heater")) cycle = 12;
+  } else if (categoryId === "bathroom_kitchen_clean") {
+    if (title.includes("chimney") || title.includes("exhaust")) cycle = 3;
+  } else if (categoryId === "pest_control") {
+    if (title.includes("termite")) cycle = 12;
+  } else if (categoryId === "ro_purifier") {
+    if (title.includes("membrane")) cycle = 12;
+  } else if (categoryId === "plumber_electrician") {
+    if (
+      title.includes("switch") ||
+      title.includes("fan") ||
+      title.includes("wiring")
+    ) {
+      cycle = 6;
+    }
+  }
+
+  if (
+    householdType === "Family with Kids & Pets" &&
+    (categoryId === "sofa_carpet_clean" ||
+      categoryId === "bathroom_kitchen_clean")
+  ) {
+    cycle = Math.max(1.5, cycle - 1);
+  }
+
+  const remaining = cycle - safeMonthsAgo;
+
+  if (remaining <= -1) {
+    const overdue = Math.round(Math.abs(remaining));
+    return `Overdue by ~${overdue} mo${overdue > 1 ? "s" : ""}`;
+  }
+  if (remaining <= 0.15) {
+    return "Due now";
+  }
+  if (remaining < 0.85) {
+    const weeks = Math.max(1, Math.round(remaining * 4));
+    return `Good for ~${weeks} more wk${weeks > 1 ? "s" : ""}`;
+  }
+
+  const target = new Date(Date.now() + Math.round(remaining * 30.4) * 86400000);
+  const monthYear = target.toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+  });
+  return `Good until ${monthYear}`;
+}
 
 function buildAqiInfo(aqi: number, source: "live" | "typical"): CityAqiInfo {
   if (aqi <= 50) {
@@ -414,10 +496,13 @@ function CategoryIcon({
 }
 
 export default function HomeCareApp() {
-  const [activeTab, setActiveTab] = useState<"home" | "log" | "catalog" | "about">("home");
+  const [activeTab, setActiveTab] = useState<
+    "home" | "log" | "catalog" | "about"
+  >("home");
   const [city, setCity] = useState<string>("Delhi NCR");
   const [customCityInput, setCustomCityInput] = useState<string>("");
-  const [householdType, setHouseholdType] = useState<ExtendedHouseholdType>("Nuclear Family");
+  const [householdType, setHouseholdType] =
+    useState<ExtendedHouseholdType>("Nuclear Family");
   const [aqiInfo, setAqiInfo] = useState<CityAqiInfo>(() =>
     getFallbackCityAqi("Delhi NCR")
   );
@@ -432,6 +517,12 @@ export default function HomeCareApp() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showContextSheet, setShowContextSheet] = useState<boolean>(false);
   const [showDemoSheet, setShowDemoSheet] = useState<boolean>(false);
+  const [selectedTile, setSelectedTile] = useState<CatalogItem | null>(null);
+  const [tileService, setTileService] = useState<string>("");
+  const [tileProvider, setTileProvider] = useState<
+    "Urban Company" | "Local / Offline"
+  >("Urban Company");
+  const [tileWhenIdx, setTileWhenIdx] = useState<number>(0);
   const [hydrated, setHydrated] = useState<boolean>(false);
 
   const scrollViewportRef = useRef<HTMLDivElement>(null);
@@ -590,6 +681,46 @@ export default function HomeCareApp() {
     }
   };
 
+  const openTileSheet = (cat: CatalogItem) => {
+    setSelectedTile(cat);
+    setTileService(cat.examples[0] || cat.name);
+    setTileProvider("Urban Company");
+    setTileWhenIdx(0);
+  };
+
+  const handleSaveTileLog = async () => {
+    if (!selectedTile) return;
+    const when = WHEN_OPTIONS[tileWhenIdx] || WHEN_OPTIONS[0];
+    const cleanTitle = tileService.trim() || selectedTile.name;
+
+    const newEntry: ServiceLogEntry = {
+      id: `tile-${Date.now()}`,
+      serviceTitle: cleanTitle,
+      categoryId: selectedTile.id,
+      categoryName: selectedTile.name,
+      provider: tileProvider,
+      dateLabel: when.label,
+      monthsAgo: when.monthsAgo,
+      goodUntilLabel: computeGoodUntilLabel(
+        selectedTile.id,
+        when.monthsAgo,
+        cleanTitle,
+        householdType
+      ),
+    };
+
+    const nextEntries = [newEntry, ...entries];
+    const nextDismissed = dismissedCategories.filter(
+      (d) => d !== selectedTile.id
+    );
+
+    setEntries(nextEntries);
+    setDismissedCategories(nextDismissed);
+    setSelectedTile(null);
+    showToast(`Added ${cleanTitle} to your Home Care Log`);
+    await refreshPlan(nextEntries, city, householdType, nextDismissed, aqiInfo);
+  };
+
   const handleMarkDoneLocally = async (reminder: SmartReminder) => {
     const newEntry: ServiceLogEntry = {
       id: `local-${Date.now()}`,
@@ -599,7 +730,12 @@ export default function HomeCareApp() {
       provider: "Local / Offline",
       dateLabel: "Just marked done",
       monthsAgo: 0.1,
-      goodUntilLabel: `Good (${reminder.typicalCycle})`,
+      goodUntilLabel: computeGoodUntilLabel(
+        reminder.categoryId,
+        0.1,
+        reminder.suggestedService,
+        householdType
+      ),
     };
     const nextEntries = [newEntry, ...entries];
     setEntries(nextEntries);
@@ -683,15 +819,6 @@ export default function HomeCareApp() {
     );
   };
 
-  const handleTileQuickFill = (exampleService: string) => {
-    setInputText(`UC ${exampleService} done last month`);
-    scrollViewportRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setTimeout(() => {
-      topInputRef.current?.focus();
-    }, 250);
-  };
-
   // Compute tile badges for the 8-tile UC-style grid
   const tileStatusMap = useMemo(() => {
     const map: Record<string, { label: string; tone: "done" | "due" | "cycle" }> =
@@ -726,6 +853,15 @@ export default function HomeCareApp() {
   const localCount = entries.filter(
     (e) => e.provider === "Local / Offline"
   ).length;
+
+  const selectedTilePreview = selectedTile
+    ? computeGoodUntilLabel(
+        selectedTile.id,
+        (WHEN_OPTIONS[tileWhenIdx] || WHEN_OPTIONS[0]).monthsAgo,
+        tileService,
+        householdType
+      )
+    : "";
 
   return (
     <div className="min-h-screen flex justify-center sm:py-5 sm:px-4">
@@ -794,36 +930,49 @@ export default function HomeCareApp() {
                   </div>
                 </div>
 
-                {/* Floating White Rounded-Full AI 1-Line Quick-Log Bar */}
-                <form
-                  onSubmit={(e) => handleLogSubmit(e)}
-                  className="bg-white rounded-full shadow-md pl-3.5 pr-1.5 py-1.5 flex items-center gap-2 border border-white/60"
-                >
-                  <Sparkles className="w-4 h-4 text-[#E16956] shrink-0" />
-                  <input
-                    ref={topInputRef}
-                    type="text"
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    placeholder="Log a service: 'UC AC in Apr, local plumber...'"
-                    className="flex-1 bg-transparent text-[13px] text-[#161616] placeholder:text-[#8E8E93] focus:outline-none min-w-0"
-                    disabled={isParsing}
-                  />
-                  <button
-                    type="submit"
-                    disabled={isParsing}
-                    className="shrink-0 bg-[#161616] hover:bg-[#333] disabled:opacity-60 text-white text-[12px] font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1 transition"
+                {/* Clear Past-Service Logger Card (not a search bar) */}
+                <div className="bg-white/95 rounded-2xl shadow-md p-2.5 border border-white/70">
+                  <div className="flex items-center justify-between px-1 mb-1.5">
+                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wide text-[#C54E3C]">
+                      <Sparkles className="w-3 h-3" />
+                      AI Quick-Log · Add a Past Service
+                    </span>
+                    <span className="text-[10px] text-[#8E8E93]">
+                      English or Hinglish
+                    </span>
+                  </div>
+                  <form
+                    onSubmit={(e) => handleLogSubmit(e)}
+                    className="flex items-center gap-2 bg-[#F6F6F7] rounded-xl pl-3 pr-1.5 py-1.5 border border-neutral-200/80 focus-within:border-[#E16956] focus-within:bg-white transition"
                   >
-                    {isParsing ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Adding</span>
-                      </>
-                    ) : (
-                      <span>Log</span>
-                    )}
-                  </button>
-                </form>
+                    <input
+                      ref={topInputRef}
+                      type="text"
+                      value={inputText}
+                      onChange={(e) => setInputText(e.target.value)}
+                      placeholder="e.g. 'UC AC in Apr, local plumber last week'"
+                      className="flex-1 bg-transparent text-[13px] text-[#161616] placeholder:text-[#8E8E93] focus:outline-none min-w-0"
+                      disabled={isParsing}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isParsing}
+                      className="shrink-0 bg-[#161616] hover:bg-[#333] disabled:opacity-60 text-white text-[12px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 transition"
+                    >
+                      {isParsing ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Saving</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add</span>
+                        </>
+                      )}
+                    </button>
+                  </form>
+                </div>
 
                 {/* Quick Tap Example Chips */}
                 <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -965,7 +1114,7 @@ export default function HomeCareApp() {
                     Your Home Care Map
                   </h3>
                   <span className="text-[11px] text-[#6E6E73]">
-                    Tap any tile to quick-log
+                    Tap any service to log or book
                   </span>
                 </div>
 
@@ -976,7 +1125,7 @@ export default function HomeCareApp() {
                       <button
                         key={cat.id}
                         type="button"
-                        onClick={() => handleTileQuickFill(cat.examples[0])}
+                        onClick={() => openTileSheet(cat)}
                         className="flex flex-col items-center text-center group"
                       >
                         <div className="relative w-full aspect-square rounded-2xl bg-[#F6F6F7] group-hover:bg-[#EFEFF2] transition flex items-center justify-center p-2">
@@ -1162,7 +1311,7 @@ export default function HomeCareApp() {
                   <Info className="w-3.5 h-3.5 text-[#6E6E73] shrink-0 mt-0.5" />
                   <span>
                     In-app, completed UC bookings auto-populate here. In this
-                    standalone MVP, log any UC or local service above in 1 line.
+                    standalone MVP, tap any tile or log a service above.
                   </span>
                 </p>
 
@@ -1172,7 +1321,7 @@ export default function HomeCareApp() {
                       Your care timeline is empty
                     </p>
                     <p className="text-[12px] text-[#6E6E73] mt-1">
-                      Type a recent service above or load a realistic sample
+                      Tap any service tile above or load a realistic sample
                       household to test live AI reminders.
                     </p>
                     <button
@@ -1386,280 +1535,4 @@ export default function HomeCareApp() {
                           <h3 className="text-[14px] font-bold text-[#161616]">
                             {cat.name}
                           </h3>
-                          <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#F6F6F7] text-[#444]">
-                            {cat.cycleLabel}
-                          </span>
-                        </div>
-                        <p className="text-[11.5px] text-[#6E6E73] mt-0.5">
-                          Peak: {cat.seasonalPeaks.join(" · ")}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {cat.examples.map((ex) => (
-                        <span
-                          key={ex}
-                          className="text-[11px] bg-[#F8F8F9] border border-neutral-200/70 text-[#333] px-2 py-0.5 rounded-lg"
-                        >
-                          {ex}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ==================== ABOUT MVP / GUARDRAILS TAB ==================== */}
-          {activeTab === "about" && (
-            <div className="px-4 pt-5 pb-6 space-y-4">
-              <div>
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FDEEEB] text-[#C54E3C]">
-                  Consumer Growth MVP · BO 1
-                </span>
-                <h2 className="text-[20px] font-extrabold text-[#161616] mt-2">
-                  My Home Care Log & Smart Maintenance Tracker
-                </h2>
-                <p className="text-[12.5px] text-[#555] mt-1 leading-relaxed">
-                  Designed to improve{" "}
-                  <strong>90-Day Core Repeat Booking Rate</strong> by turning
-                  post-visit silence into timely, spam-free cross-category
-                  recall (<strong>PO 1.1</strong> & <strong>PO 1.2</strong>).
-                </p>
-              </div>
-
-              <div className="rounded-2xl bg-[#F7F7F8] p-4 space-y-2.5 text-[12.5px] text-[#333]">
-                <h3 className="font-bold text-[#161616] flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#E16956]" />
-                  What Makes It AI-Native
-                </h3>
-                <p>
-                  <strong>1. Zero-Form 1-Line Ingestion:</strong> Parses messy
-                  English or Hinglish notes into structured UC vs. Local
-                  timeline records automatically.
-                </p>
-                <p>
-                  <strong>2. Contextual Cross-Category Reasoning:</strong>{" "}
-                  Connects logged history, city seasonality, live AQI, and
-                  household profile to surface max 2 non-spammy reminders inside
-                  90 days—never nagging for recently completed jobs.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2 text-[12.5px] text-emerald-950">
-                <h3 className="font-bold flex items-center gap-1.5 text-emerald-900">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                  MVP Guardrails & Privacy
-                </h3>
-                <ul className="list-disc pl-4 space-y-1">
-                  <li>
-                    Does <strong>not</strong> scrape Urban Company or access
-                    private accounts.
-                  </li>
-                  <li>
-                    Does <strong>not</strong> book slots, message pros, or quote
-                    live prices.
-                  </li>
-                  <li>
-                    Collects <strong>zero PII</strong> (no name, email, phone,
-                    or street address)—saved only locally in your browser.
-                  </li>
-                  <li>
-                    No discounts, coupons, or cashback levers—pure customer-side
-                    recall.
-                  </li>
-                </ul>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ==================== STICKY BOTTOM NAV ==================== */}
-        <nav className="sticky bottom-0 left-0 right-0 bg-white border-t border-neutral-200/80 px-2 py-2 flex items-center justify-around z-30">
-          {[
-            { id: "home", label: "Home", icon: Home },
-            { id: "log", label: "Care Log", icon: ClipboardList },
-            { id: "catalog", label: "Catalog", icon: LayoutGrid },
-            { id: "about", label: "About", icon: ShieldCheck },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
-                  active
-                    ? "text-[#161616]"
-                    : "text-[#8E8E93] hover:text-[#444]"
-                }`}
-              >
-                <Icon
-                  className={`w-5 h-5 ${
-                    active ? "stroke-[2.4]" : "stroke-[1.8]"
-                  }`}
-                />
-                <span
-                  className={`text-[10.5px] ${
-                    active ? "font-bold text-[#161616]" : "font-medium"
-                  }`}
-                >
-                  {tab.label}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* ==================== CITY & HOUSEHOLD SHEET ==================== */}
-        {showContextSheet && (
-          <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4">
-            <div className="w-full max-w-[430px] bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto shadow-2xl">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-[16px] font-extrabold text-[#161616]">
-                  Home Context (No Address Needed)
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowContextSheet(false)}
-                  className="p-1 text-neutral-500"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="mb-4">
-                <p className="text-[12px] font-bold text-[#555] mb-2">
-                  City (for local season & AQI)
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {CITIES.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => handleSaveContext(c, householdType)}
-                      className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition ${
-                        city === c
-                          ? "bg-[#161616] text-white border-[#161616]"
-                          : "bg-white text-[#333] border-neutral-200 hover:border-neutral-400"
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Custom City Input */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (customCityInput.trim()) {
-                      handleSaveContext(customCityInput.trim(), householdType);
-                      setCustomCityInput("");
-                    }
-                  }}
-                  className="mt-2.5 flex items-center gap-2"
-                >
-                  <input
-                    type="text"
-                    value={customCityInput}
-                    onChange={(e) => setCustomCityInput(e.target.value)}
-                    placeholder="Other Indian city (e.g., Kochi, Indore)..."
-                    className="flex-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-[12px] focus:outline-none focus:border-[#161616]"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-neutral-100 hover:bg-neutral-200 text-[#161616] text-[12px] font-semibold px-3 py-1.5 transition"
-                  >
-                    Set
-                  </button>
-                </form>
-              </div>
-
-              <div>
-                <p className="text-[12px] font-bold text-[#555] mb-2">
-                  Household Profile
-                </p>
-                <div className="grid grid-cols-1 gap-2">
-                  {HOUSEHOLD_TYPES.map((h) => (
-                    <button
-                      key={h}
-                      type="button"
-                      onClick={() => handleSaveContext(city, h)}
-                      className={`px-3.5 py-2.5 rounded-xl text-left text-[13px] font-semibold border flex items-center justify-between ${
-                        householdType === h
-                          ? "bg-[#FDEEEB] text-[#C54E3C] border-[#E16956]"
-                          : "bg-white text-[#222] border-neutral-200"
-                      }`}
-                    >
-                      <span>{h}</span>
-                      {householdType === h && <Check className="w-4 h-4" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================== SAMPLE HOUSEHOLD SHEET ==================== */}
-        {showDemoSheet && (
-          <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4">
-            <div className="w-full max-w-[430px] bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85vh] overflow-y-auto shadow-2xl">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-[16px] font-extrabold text-[#161616]">
-                  Try a Sample Household
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowDemoSheet(false)}
-                  className="p-1 text-neutral-500"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <p className="text-[12px] text-[#6E6E73] mb-4">
-                Simulates how completed UC bookings auto-populate in-app
-                alongside local jobs.
-              </p>
-
-              <div className="space-y-2.5">
-                {DEMO_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleLoadPreset(preset)}
-                    className="w-full text-left rounded-2xl border border-neutral-200 hover:border-[#E16956] p-3.5 transition"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[13.5px] font-bold text-[#161616]">
-                        {preset.label}
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#C54E3C]">
-                        Load →
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-[#6E6E73] mt-1">
-                      {preset.summary}
-                    </p>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleResetAll}
-                className="mt-4 w-full py-2.5 rounded-xl bg-[#F6F6F7] text-[12.5px] font-semibold text-[#444] hover:bg-neutral-200 transition"
-              >
-                Start Fresh (Empty Log)
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+                          <span className="text-[10
