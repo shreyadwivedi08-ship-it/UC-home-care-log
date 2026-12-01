@@ -17,7 +17,7 @@ export const VALID_CATEGORY_IDS = new Set<string>(
 );
 
 export function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.ucapi_key)?.trim();
   if (!apiKey) return null;
   return new GoogleGenAI({ apiKey });
 }
