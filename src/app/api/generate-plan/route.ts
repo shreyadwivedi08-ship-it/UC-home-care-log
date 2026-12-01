@@ -19,6 +19,15 @@ import type {
 
 export async function POST(req: NextRequest) {
   try {
+    const body = await req.json();
+    const entries: ServiceLogEntry[] = Array.isArray(body?.entries)
+      ? body.entries
+      : [];
+    const city: string =
+      typeof body?.city === "string" && body.city.trim()
+        ? body.city.trim()
+        : "Delhi NCR";
+
     const ALLOWED_HOUSEHOLDS: HouseholdType[] = [
       "Solo Renter",
       "Working Couple",
@@ -42,16 +51,22 @@ export async function POST(req: NextRequest) {
     const aqiContext = cityAqi
       ? `Current Air Quality: AQI ${cityAqi} (${aqiCategory || "measured"}). When AQI is 150 or higher, factor dust and pollution into sofa/carpet cleaning, AC filter descaling, or kitchen exhaust suggestions where relevant.`
       : "";
-        ? body.householdType
-        : "Nuclear Family";
-    const dismissedCategories: string[] = Array.isArray(body?.dismissedCategories)
+
+    const dismissedCategories: string[] = Array.isArray(
+      body?.dismissedCategories
+    )
       ? body.dismissedCategories.map(String)
       : [];
 
     const ai = getGeminiClient();
     if (!ai) {
       return NextResponse.json(
-        fallbackGeneratePlan({ entries, city, householdType, dismissedCategories })
+        fallbackGeneratePlan({
+          entries,
+          city,
+          householdType,
+          dismissedCategories,
+        })
       );
     }
 
@@ -86,12 +101,16 @@ STRICT RULES:
 4. Return AT MOST 2 reminders (or fewer if nearly everything is covered/dismissed).
 5. Each reminder's "whyNow" must be concrete, warm, non-pushy, and 1-2 short sentences explicitly connecting: (a) the user's city & current Indian season (${currentMonth} in ${city}), (b) their household type (${householdType}), and (c) what they have or haven't done in their log.
 6. Offline-to-UC Awareness (PO 1.2): If the user previously logged any "Local / Offline" service in their history, and a recommended category either matches an overdue offline job OR bridges from their offline habit, include a crisp, non-pushy 1-sentence "offlineBridgeNote" letting them know Urban Company covers that service with digital records. Otherwise set offlineBridgeNote to null.
-7. Keep pulseHeadline under 7 words and pulseSubtext under 18 words.`;
+7. Keep pulseHeadline under 7 words and pulseSubtext under 18 words.${
+      aqiContext ? `\n8. ${aqiContext}` : ""
+    }`;
 
     const promptPayload = JSON.stringify({
       currentMonth,
       city,
       householdType,
+      cityAqi,
+      aqiCategory,
       dismissedCategories,
       loggedServices: userHistorySummary,
       allowedCoreCatalog: catalogContext,
@@ -139,30 +158,44 @@ STRICT RULES:
     const dismissedSet = new Set(dismissedCategories);
     const recentlyDoneSet = new Set(
       entries
-        .filter((e) => e.monthsAgo < getCatalogById(e.categoryId).typicalCycleMonths * 0.65)
+        .filter(
+          (e) =>
+            e.monthsAgo < getCatalogById(e.categoryId).typicalCycleMonths * 0.65
+        )
         .map((e) => e.categoryId)
     );
 
-    const rawReminders = Array.isArray(parsed.reminders) ? parsed.reminders : [];
+    const rawReminders = Array.isArray(parsed.reminders)
+      ? parsed.reminders
+      : [];
     const seen = new Set<string>();
     const safeReminders: SmartReminder[] = [];
 
     for (const r of rawReminders) {
       const id = String(r.categoryId || "");
       if (!VALID_CATEGORY_IDS.has(id)) continue;
-      if (dismissedSet.has(id) || recentlyDoneSet.has(id as CategoryId) || seen.has(id)) continue;
+      if (
+        dismissedSet.has(id) ||
+        recentlyDoneSet.has(id as CategoryId) ||
+        seen.has(id)
+      ) {
+        continue;
+      }
       seen.add(id);
       const cat = getCatalogById(id as CategoryId);
       safeReminders.push({
         categoryId: cat.id,
         categoryName: cat.name,
-        suggestedService: String(r.suggestedService || cat.examples[0]).slice(0, 64),
-        whyNow: String(r.whyNow || "").slice(0, 220),
+        suggestedService: String(r.suggestedService || cat.examples[0]).slice(
+          0,
+          64
+        ),
+        whyNow: String(r.whyNow || "").slice(0, 360),
         timingWindow: String(r.timingWindow || "Next 30–60 days").slice(0, 42),
         typicalCycle: cat.cycleLabel,
         offlineBridgeNote:
           typeof r.offlineBridgeNote === "string" && r.offlineBridgeNote.trim()
-            ? r.offlineBridgeNote.trim().slice(0, 180)
+            ? r.offlineBridgeNote.trim().slice(0, 220)
             : null,
         exploreUrl: cat.exploreUrl,
       });
@@ -188,7 +221,9 @@ STRICT RULES:
   } catch (err) {
     console.error("generate-plan error:", err);
     return NextResponse.json(
-      { error: "Unable to refresh your 90-day plan right now. Please try again." },
+      {
+        error: "Unable to refresh your 90-day plan right now. Please try again.",
+      },
       { status: 500 }
     );
   }
