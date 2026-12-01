@@ -11,22 +11,107 @@ import {
 } from "@/lib/gemini";
 import type { CategoryId, ParseLogResponse } from "@/types/care";
 
+const BASE_CYCLE_MONTHS: Record<CategoryId, number> = {
+  womens_salon: 1,
+  mens_salon: 1,
+  bathroom_kitchen_clean: 2,
+  plumber_electrician: 4,
+  sofa_carpet_clean: 6,
+  ro_purifier: 6,
+  ac_appliance_care: 6,
+  pest_control: 6,
+};
+
+function computeGoodUntilLabel(
+  categoryId: CategoryId,
+  monthsAgo: number,
+  serviceTitle = "",
+  householdType = ""
+): string {
+  const safeMonthsAgo =
+    Number.isFinite(monthsAgo) && monthsAgo >= 0 ? monthsAgo : 0;
+  const title = serviceTitle.toLowerCase();
+  let cycle = BASE_CYCLE_MONTHS[categoryId] ?? 3;
+
+  if (categoryId === "ac_appliance_care") {
+    if (title.includes("geyser") || title.includes("heater")) cycle = 12;
+  } else if (categoryId === "bathroom_kitchen_clean") {
+    if (title.includes("chimney") || title.includes("exhaust")) cycle = 3;
+  } else if (categoryId === "pest_control") {
+    if (title.includes("termite")) cycle = 12;
+  } else if (categoryId === "ro_purifier") {
+    if (title.includes("membrane")) cycle = 12;
+  } else if (categoryId === "plumber_electrician") {
+    if (
+      title.includes("switch") ||
+      title.includes("fan") ||
+      title.includes("wiring")
+    ) {
+      cycle = 6;
+    }
+  }
+
+  if (
+    householdType === "Family with Kids & Pets" &&
+    (categoryId === "sofa_carpet_clean" ||
+      categoryId === "bathroom_kitchen_clean")
+  ) {
+    cycle = Math.max(1.5, cycle - 1);
+  }
+
+  const remaining = cycle - safeMonthsAgo;
+
+  if (remaining <= -1) {
+    const overdue = Math.round(Math.abs(remaining));
+    return `Overdue by ~${overdue} mo${overdue > 1 ? "s" : ""}`;
+  }
+  if (remaining <= 0.15) {
+    return "Due now";
+  }
+  if (remaining < 0.85) {
+    const weeks = Math.max(1, Math.round(remaining * 4));
+    return `Good for ~${weeks} more wk${weeks > 1 ? "s" : ""}`;
+  }
+
+  const target = new Date(Date.now() + Math.round(remaining * 30.4) * 86400000);
+  const monthYear = target.toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+  });
+  return `Good until ${monthYear}`;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const rawText = typeof body?.text === "string" ? body.text.trim() : "";
     const city = typeof body?.city === "string" ? body.city : "Delhi NCR";
+    const householdType =
+      typeof body?.householdType === "string" ? body.householdType : "";
 
     if (!rawText) {
       return NextResponse.json(
-        { error: "Please enter a brief description of a past home or salon service." },
+        {
+          error:
+            "Please enter a brief description of a past home or salon service.",
+        },
         { status: 400 }
       );
     }
 
     const ai = getGeminiClient();
     if (!ai) {
-      return NextResponse.json(fallbackParseLog(rawText));
+      const fallback = fallbackParseLog(rawText);
+      fallback.entries = fallback.entries.map((entry) => ({
+        ...entry,
+        goodUntilLabel: computeGoodUntilLabel(
+          entry.categoryId,
+          entry.monthsAgo,
+          entry.serviceTitle,
+          householdType
+        ),
+      }));
+      return NextResponse.json(fallback);
     }
 
     const currentMonth = getCurrentMonthYear();
@@ -44,8 +129,8 @@ ${catalogSummary}
 Rules:
 1. Users may write casual English or Hinglish and may mention 1 to 4 different services in one sentence (e.g., "Diwali se pehle local bande se sofa clean aur last week UC se geyser repair"). Split every distinct service into its own entry.
 2. Classify provider strictly as "Urban Company" or "Local / Offline". If the user mentions UC / Urban Company / UrbanClap, use "Urban Company". If they mention local, nearby salon, society plumber, maid/vendor, brand helpline, or NoBroker, use "Local / Offline". If unspecified, default to "Urban Company".
-3. Estimate monthsAgo (0.25 for this week/yesterday, 0.5 for 2 weeks ago, 1 for last month, etc. relative to ${currentMonth}).
-4. Compute a crisp goodUntilLabel based on the category's typical cycle (e.g., "Good until May 2027" or "Due soon for refresh").
+3. Estimate monthsAgo accurately relative to ${currentMonth} (0.25 for this week/yesterday, 0.5 for 2 weeks ago, 1 for last month, 2 for 2 months ago, etc.).
+4. Provide a brief goodUntilLabel based on the category's typical cycle.
 5. GUARDRAIL: If the user asks to book a slot, pay, fetch live prices, contact a professional, or requests InstaHelp/daily maid or home painting quotes, set guardrailNote explaining politely that this companion tracks past home care and 90-day recall only (no live booking, pricing, or scraping) and links to urbancompany.com. Otherwise set guardrailNote to null.
 6. If the input is total gibberish with zero recognizable home/salon/repair service, return an empty entries array and a friendly guardrailNote asking for a home/salon service example.`;
 
@@ -100,9 +185,14 @@ Rules:
         ? (candidateId as CategoryId)
         : "plumber_electrician";
       const cat = getCatalogById(safeId);
+      const serviceTitle = String(item.serviceTitle || cat.name).slice(0, 64);
+      const monthsAgo =
+        typeof item.monthsAgo === "number" && Number.isFinite(item.monthsAgo)
+          ? Math.max(0, Math.min(24, item.monthsAgo))
+          : 1;
 
       return {
-        serviceTitle: String(item.serviceTitle || cat.name).slice(0, 64),
+        serviceTitle,
         categoryId: safeId,
         categoryName: cat.name,
         provider:
@@ -110,11 +200,13 @@ Rules:
             ? ("Local / Offline" as const)
             : ("Urban Company" as const),
         dateLabel: String(item.dateLabel || "Recently").slice(0, 24),
-        monthsAgo:
-          typeof item.monthsAgo === "number" && Number.isFinite(item.monthsAgo)
-            ? Math.max(0, Math.min(24, item.monthsAgo))
-            : 1,
-        goodUntilLabel: String(item.goodUntilLabel || cat.cycleLabel).slice(0, 40),
+        monthsAgo,
+        goodUntilLabel: computeGoodUntilLabel(
+          safeId,
+          monthsAgo,
+          serviceTitle,
+          householdType
+        ),
         sourceNote: rawText,
       };
     });
@@ -132,7 +224,10 @@ Rules:
   } catch (err) {
     console.error("parse-log error:", err);
     return NextResponse.json(
-      { error: "Could not parse that note right now. Please try a short service phrase like 'UC AC service in April'." },
+      {
+        error:
+          "Could not parse that note right now. Please try a short service phrase like 'UC AC service in April'.",
+      },
       { status: 500 }
     );
   }
