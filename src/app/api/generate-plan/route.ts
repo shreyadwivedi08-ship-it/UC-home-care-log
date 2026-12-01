@@ -134,7 +134,7 @@ STRICT RULES:
     for (const r of rawReminders) {
       const id = String(r.categoryId || "");
       if (!VALID_CATEGORY_IDS.has(id)) continue;
-      if (dismissedSet.has(id) || recentlyDoneSet.has(id) || seen.has(id)) continue;
+      if (dismissedSet.has(id) || recentlyDoneSet.has(id as CategoryId) || seen.has(id)) continue;
       seen.add(id);
       const cat = getCatalogById(id as CategoryId);
       safeReminders.push({
