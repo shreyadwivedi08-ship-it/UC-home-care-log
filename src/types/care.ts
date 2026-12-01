@@ -1,7 +1,10 @@
 export type HouseholdType =
   | "Solo Renter"
+  | "Working Couple"
   | "Nuclear Family"
-  | "Living with Parents";
+  | "Living with Parents"
+  | "Joint Family"
+  | "Family with Kids & Pets";
 
 export type ProviderType = "Urban Company" | "Local / Offline";
 
