@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.uc-hero-gradient {
+  background: linear-gradient(
+    180deg,
+    #DE6452 0%,
+    #E87866 48%,
+    #F3ABA0 82%,
+    #FFFFFF 100%
+  );
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

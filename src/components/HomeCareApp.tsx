@@ -1,0 +1,1247 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Sparkles,
+  ChevronDown,
+  Home,
+  ClipboardList,
+  LayoutGrid,
+  ShieldCheck,
+  ExternalLink,
+  CheckCircle2,
+  X,
+  RotateCcw,
+  Trash2,
+  Loader2,
+  ArrowRight,
+  Info,
+  Wind,
+  Droplets,
+  Wrench,
+  Sofa,
+  Scissors,
+  UserCheck,
+  Bug,
+  Bath,
+  Clock,
+  Check,
+  Layers,
+} from "lucide-react";
+import catalog from "@/data/uc_core_catalog.json";
+import type {
+  CarePlan,
+  CatalogItem,
+  CategoryId,
+  HouseholdType,
+  ParseLogResponse,
+  ServiceLogEntry,
+  SmartReminder,
+} from "@/types/care";
+
+const CORE_CATALOG = catalog as CatalogItem[];
+
+const CITIES = [
+  "Delhi NCR",
+  "Mumbai",
+  "Bangalore",
+  "Hyderabad",
+  "Pune",
+  "Chennai",
+  "Kolkata",
+  "Jaipur",
+  "Varanasi",
+];
+
+const HOUSEHOLD_TYPES: HouseholdType[] = [
+  "Nuclear Family",
+  "Solo Renter",
+  "Living with Parents",
+];
+
+const STORAGE_KEY = "uc_home_care_log_v1";
+
+interface DemoPreset {
+  id: string;
+  label: string;
+  city: string;
+  householdType: HouseholdType;
+  summary: string;
+  entries: ServiceLogEntry[];
+}
+
+const DEMO_PRESETS: DemoPreset[] = [
+  {
+    id: "delhi-family",
+    label: "Delhi NCR · Nuclear Family",
+    city: "Delhi NCR",
+    householdType: "Nuclear Family",
+    summary: "Booked UC Kid's Haircut & Summer AC; uses local tech for RO.",
+    entries: [
+      {
+        id: "demo-1",
+        serviceTitle: "Kid's Haircut at Home",
+        categoryId: "mens_salon",
+        categoryName: "Men's Salon & Grooming",
+        provider: "Urban Company",
+        dateLabel: "3 weeks ago",
+        monthsAgo: 0.75,
+        goodUntilLabel: "Good for ~1 more mo",
+      },
+      {
+        id: "demo-2",
+        serviceTitle: "RO Filter Cartridge Change",
+        categoryId: "ro_purifier",
+        categoryName: "RO Water Purifier Service",
+        provider: "Local / Offline",
+        dateLabel: "5 months ago",
+        monthsAgo: 5,
+        goodUntilLabel: "Due soon for refresh",
+      },
+      {
+        id: "demo-3",
+        serviceTitle: "Split AC Foam-Jet Service",
+        categoryId: "ac_appliance_care",
+        categoryName: "AC & Appliance Repair",
+        provider: "Urban Company",
+        dateLabel: "7 months ago",
+        monthsAgo: 7,
+        goodUntilLabel: "Season check due",
+      },
+    ],
+  },
+  {
+    id: "blr-solo",
+    label: "Bangalore · Solo Renter",
+    city: "Bangalore",
+    householdType: "Solo Renter",
+    summary: "Trusted UC for Geyser Repair; uses local salon for haircuts.",
+    entries: [
+      {
+        id: "demo-4",
+        serviceTitle: "Geyser Filament Repair",
+        categoryId: "ac_appliance_care",
+        categoryName: "AC & Appliance Repair",
+        provider: "Urban Company",
+        dateLabel: "Last month",
+        monthsAgo: 1,
+        goodUntilLabel: "Good for ~5 more mos",
+      },
+      {
+        id: "demo-5",
+        serviceTitle: "Haircut & Beard Trim",
+        categoryId: "mens_salon",
+        categoryName: "Men's Salon & Grooming",
+        provider: "Local / Offline",
+        dateLabel: "2 weeks ago",
+        monthsAgo: 0.5,
+        goodUntilLabel: "Good for ~1 more mo",
+      },
+    ],
+  },
+  {
+    id: "mum-parents",
+    label: "Mumbai · Living with Parents",
+    city: "Mumbai",
+    householdType: "Living with Parents",
+    summary: "Booked UC Bathroom Clean; handled electrician locally.",
+    entries: [
+      {
+        id: "demo-6",
+        serviceTitle: "Intense Bathroom Deep Clean",
+        categoryId: "bathroom_kitchen_clean",
+        categoryName: "Bathroom & Kitchen Cleaning",
+        provider: "Urban Company",
+        dateLabel: "Last month",
+        monthsAgo: 1,
+        goodUntilLabel: "Good for ~2 more mos",
+      },
+      {
+        id: "demo-7",
+        serviceTitle: "Switchboard & Fan Repair",
+        categoryId: "plumber_electrician",
+        categoryName: "Electrician, Plumber & Carpenter",
+        provider: "Local / Offline",
+        dateLabel: "2 months ago",
+        monthsAgo: 2,
+        goodUntilLabel: "Good for ~2 more mos",
+      },
+    ],
+  },
+];
+
+const QUICK_EXAMPLES = [
+  "UC AC service in April, local plumber last week",
+  "Got my son's haircut on UC 2 weeks ago",
+  "Diwali se pehle local vendor se sofa clean karwaya",
+];
+
+function CategoryIcon({
+  id,
+  className = "w-6 h-6",
+}: {
+  id: CategoryId;
+  className?: string;
+}) {
+  switch (id) {
+    case "womens_salon":
+      return <Sparkles className={`${className} text-[#B85282]`} />;
+    case "mens_salon":
+      return <Scissors className={`${className} text-[#3B5B8C]`} />;
+    case "bathroom_kitchen_clean":
+      return <Bath className={`${className} text-[#0E7C66]`} />;
+    case "sofa_carpet_clean":
+      return <Sofa className={`${className} text-[#8F5B3C]`} />;
+    case "ac_appliance_care":
+      return <Wind className={`${className} text-[#2E6EA6]`} />;
+    case "plumber_electrician":
+      return <Wrench className={`${className} text-[#C85A32]`} />;
+    case "ro_purifier":
+      return <Droplets className={`${className} text-[#1A84B8]`} />;
+    case "pest_control":
+      return <Bug className={`${className} text-[#6B4E9B]`} />;
+    default:
+      return <UserCheck className={className} />;
+  }
+}
+
+export default function HomeCareApp() {
+  const [activeTab, setActiveTab] = useState<"home" | "log" | "catalog" | "about">("home");
+  const [city, setCity] = useState<string>("Delhi NCR");
+  const [householdType, setHouseholdType] = useState<HouseholdType>("Nuclear Family");
+  const [entries, setEntries] = useState<ServiceLogEntry[]>([]);
+  const [dismissedCategories, setDismissedCategories] = useState<string[]>([]);
+  const [plan, setPlan] = useState<CarePlan | null>(null);
+
+  const [inputText, setInputText] = useState<string>("");
+  const [isParsing, setIsParsing] = useState<boolean>(false);
+  const [isPlanning, setIsPlanning] = useState<boolean>(false);
+  const [guardrailNote, setGuardrailNote] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const [showContextSheet, setShowContextSheet] = useState<boolean>(false);
+  const [showDemoSheet, setShowDemoSheet] = useState<boolean>(false);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  // Load saved local state (zero PII)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.city) setCity(parsed.city);
+        if (parsed.householdType) setHouseholdType(parsed.householdType);
+        if (Array.isArray(parsed.entries)) setEntries(parsed.entries);
+        if (Array.isArray(parsed.dismissedCategories)) {
+          setDismissedCategories(parsed.dismissedCategories);
+        }
+      }
+    } catch {
+      // ignore storage issues
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Persist local state
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ city, householdType, entries, dismissedCategories })
+      );
+    } catch {
+      // ignore storage issues
+    }
+  }, [hydrated, city, householdType, entries, dismissedCategories]);
+
+  // Trigger AI 90-Day Plan generation whenever household context or log changes
+  const refreshPlan = async (
+    nextEntries: ServiceLogEntry[],
+    nextCity: string,
+    nextHousehold: HouseholdType,
+    nextDismissed: string[]
+  ) => {
+    setIsPlanning(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/generate-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entries: nextEntries,
+          city: nextCity,
+          householdType: nextHousehold,
+          dismissedCategories: nextDismissed,
+        }),
+      });
+      if (!res.ok) throw new Error("Plan request failed");
+      const data: CarePlan = await res.json();
+      setPlan(data);
+    } catch {
+      setErrorMsg("Could not refresh your 90-day plan right now. Tap Retry.");
+    } finally {
+      setIsPlanning(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!hydrated) return;
+    refreshPlan(entries, city, householdType, dismissedCategories);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 2800);
+  };
+
+  const handleLogSubmit = async (e?: React.FormEvent, overrideText?: string) => {
+    if (e) e.preventDefault();
+    const textToParse = (overrideText ?? inputText).trim();
+    if (!textToParse) {
+      setErrorMsg("Type 1 short line about a recent UC or local service first.");
+      return;
+    }
+
+    setIsParsing(true);
+    setErrorMsg(null);
+    setGuardrailNote(null);
+
+    try {
+      const res = await fetch("/api/parse-log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: textToParse, city }),
+      });
+      const data: ParseLogResponse & { error?: string } = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Could not log that entry.");
+        return;
+      }
+
+      if (data.guardrailNote) {
+        setGuardrailNote(data.guardrailNote);
+      }
+
+      if (data.entries && data.entries.length > 0) {
+        const stamped: ServiceLogEntry[] = data.entries.map((item, idx) => ({
+          ...item,
+          id: `log-${Date.now()}-${idx}`,
+        }));
+        const updatedEntries = [...stamped, ...entries];
+        // Un-dismiss any category the user just logged
+        const loggedIds = new Set(stamped.map((s) => s.categoryId));
+        const nextDismissed = dismissedCategories.filter((d) => !loggedIds.has(d as CategoryId));
+
+        setEntries(updatedEntries);
+        setDismissedCategories(nextDismissed);
+        setInputText("");
+        showToast(
+          `Logged ${stamped.length} service${stamped.length > 1 ? "s" : ""} — updating 90-day plan`
+        );
+        await refreshPlan(updatedEntries, city, householdType, nextDismissed);
+      }
+    } catch {
+      setErrorMsg("Network issue while parsing your note. Please try again.");
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
+  const handleMarkDoneLocally = async (reminder: SmartReminder) => {
+    const newEntry: ServiceLogEntry = {
+      id: `local-${Date.now()}`,
+      serviceTitle: reminder.suggestedService,
+      categoryId: reminder.categoryId,
+      categoryName: reminder.categoryName,
+      provider: "Local / Offline",
+      dateLabel: "Just marked done",
+      monthsAgo: 0.1,
+      goodUntilLabel: `Good (${reminder.typicalCycle})`,
+    };
+    const nextEntries = [newEntry, ...entries];
+    setEntries(nextEntries);
+    showToast(`Marked ${reminder.categoryName} done locally — recalculating`);
+    await refreshPlan(nextEntries, city, householdType, dismissedCategories);
+  };
+
+  const handleDismissReminder = async (reminder: SmartReminder) => {
+    const nextDismissed = Array.from(new Set([...dismissedCategories, reminder.categoryId]));
+    setDismissedCategories(nextDismissed);
+    showToast(`Skipped ${reminder.categoryName} — refreshing next cue`);
+    await refreshPlan(entries, city, householdType, nextDismissed);
+  };
+
+  const handleDeleteEntry = async (id: string) => {
+    const nextEntries = entries.filter((item) => item.id !== id);
+    setEntries(nextEntries);
+    showToast("Removed from Home Care Log");
+    await refreshPlan(nextEntries, city, householdType, dismissedCategories);
+  };
+
+  const handleLoadPreset = async (preset: DemoPreset) => {
+    setCity(preset.city);
+    setHouseholdType(preset.householdType);
+    setEntries(preset.entries);
+    setDismissedCategories([]);
+    setGuardrailNote(null);
+    setShowDemoSheet(false);
+    setActiveTab("home");
+    showToast(`Loaded sample: ${preset.label}`);
+    await refreshPlan(preset.entries, preset.city, preset.householdType, []);
+  };
+
+  const handleResetAll = async () => {
+    setEntries([]);
+    setDismissedCategories([]);
+    setGuardrailNote(null);
+    setErrorMsg(null);
+    setShowDemoSheet(false);
+    showToast("Cleared Home Care Log");
+    await refreshPlan([], city, householdType, []);
+  };
+
+  const handleSaveContext = async (nextCity: string, nextHousehold: HouseholdType) => {
+    setCity(nextCity);
+    setHouseholdType(nextHousehold);
+    setShowContextSheet(false);
+    showToast(`Updated to ${nextCity} · ${nextHousehold}`);
+    await refreshPlan(entries, nextCity, nextHousehold, dismissedCategories);
+  };
+
+  // Compute tile badges for the 8-tile UC-style grid
+  const tileStatusMap = useMemo(() => {
+    const map: Record<string, { label: string; tone: "done" | "due" | "cycle" }> = {};
+    const reminderIds = new Set((plan?.reminders || []).map((r) => r.categoryId));
+
+    for (const cat of CORE_CATALOG) {
+      const latest = entries.find((e) => e.categoryId === cat.id);
+      if (reminderIds.has(cat.id)) {
+        map[cat.id] = { label: "Due soon", tone: "due" };
+      } else if (latest) {
+        map[cat.id] = {
+          label: latest.dateLabel.length <= 12 ? `Done · ${latest.dateLabel}` : "Logged",
+          tone: "done",
+        };
+      } else {
+        map[cat.id] = { label: cat.cycleLabel.replace("Every ", ""), tone: "cycle" };
+      }
+    }
+    return map;
+  }, [entries, plan]);
+
+  const ucCount = entries.filter((e) => e.provider === "Urban Company").length;
+  const localCount = entries.filter((e) => e.provider === "Local / Offline").length;
+
+  return (
+    <div className="min-h-screen flex justify-center sm:py-5 sm:px-4">
+      {/* Mobile-first Urban Company App Shell */}
+      <div className="relative w-full max-w-[430px] min-h-screen sm:min-h-[844px] bg-white sm:rounded-[34px] sm:shadow-2xl sm:border sm:border-neutral-200/80 flex flex-col overflow-hidden">
+        {/* Toast notification */}
+        {toastMsg && (
+          <div className="fixed sm:absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[380px] bg-[#161616] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center justify-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-[#F08C7B] shrink-0" />
+            <span className="truncate">{toastMsg}</span>
+          </div>
+        )}
+
+        {/* Main Scrollable Viewport */}
+        <div className="flex-1 overflow-y-auto pb-24 no-scrollbar">
+          {/* ==================== HOME TAB ==================== */}
+          {activeTab === "home" && (
+            <>
+              {/* Warm Coral Hero Header (Matches Urban Company Screenshot) */}
+              <div className="uc-hero-gradient px-4 pt-5 pb-5">
+                {/* Top Row: Title + City/Household Picker + Right Action Buttons */}
+                <div className="flex items-start justify-between gap-2 mb-3.5">
+                  <div>
+                    <h1 className="text-[22px] leading-tight font-extrabold text-white tracking-tight">
+                      My Home Care
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={() => setShowContextSheet(true)}
+                      className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-white/95 hover:text-white transition"
+                    >
+                      <span>
+                        {city} · {householdType}
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 opacity-90" />
+                    </button>
+                  </div>
+
+                  {/* Right Frosted Buttons (Matches UC Wallet + Profile circular buttons) */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoSheet(true)}
+                      className="relative flex flex-col items-center group"
+                      title="Load sample household"
+                    >
+                      <span className="w-9 h-9 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-[#C54E3C] group-hover:scale-105 transition">
+                        <Layers className="w-4 h-4" />
+                      </span>
+                      <span className="-mt-1.5 px-1.5 py-[1px] rounded-full bg-white text-[9px] font-bold text-[#161616] shadow-sm">
+                        Sample
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResetAll}
+                      className="w-9 h-9 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-[#444] hover:scale-105 transition"
+                      title="Reset Home Care Log"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Floating White Rounded-Full AI 1-Line Quick-Log Bar (Matches UC Search Bar) */}
+                <form
+                  onSubmit={(e) => handleLogSubmit(e)}
+                  className="bg-white rounded-full shadow-md pl-3.5 pr-1.5 py-1.5 flex items-center gap-2 border border-white/60"
+                >
+                  <Sparkles className="w-4 h-4 text-[#E16956] shrink-0" />
+                  <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    placeholder="Log a service: 'UC AC in Apr, local plumber...'"
+                    className="flex-1 bg-transparent text-[13px] text-[#161616] placeholder:text-[#8E8E93] focus:outline-none min-w-0"
+                    disabled={isParsing}
+                  />
+                  <button
+                    type="submit"
+                    disabled={isParsing}
+                    className="shrink-0 bg-[#161616] hover:bg-[#333] disabled:opacity-60 text-white text-[12px] font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1 transition"
+                  >
+                    {isParsing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Adding</span>
+                      </>
+                    ) : (
+                      <span>Log</span>
+                    )}
+                  </button>
+                </form>
+
+                {/* Quick Tap Example Chips */}
+                <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <span className="text-[10px] font-semibold text-white/90 shrink-0 uppercase tracking-wide">
+                    Try:
+                  </span>
+                  {QUICK_EXAMPLES.map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      disabled={isParsing}
+                      onClick={() => handleLogSubmit(undefined, ex)}
+                      className="shrink-0 text-[11px] font-medium bg-white/25 hover:bg-white/35 text-white backdrop-blur-sm px-2.5 py-1 rounded-full transition"
+                    >
+                      + {ex.length > 28 ? `${ex.slice(0, 28)}…` : ex}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Featured Hero Status Card (Sits where UC festive banner sits — Zero Discounts!) */}
+                <div className="mt-3.5 rounded-2xl bg-gradient-to-br from-[#231F20] via-[#2F2526] to-[#4A2E2B] text-white p-4 shadow-md relative overflow-hidden">
+                  <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-[#E16956]/25 blur-xl pointer-events-none" />
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/15 text-[#FFD7CC]">
+                      <Sparkles className="w-3 h-3" />
+                      {plan?.poweredBy === "gemini"
+                        ? "Live Gemini 90-Day Care Pulse"
+                        : "Smart 90-Day Care Pulse"}
+                    </span>
+                    <span className="text-[11px] text-white/75 font-medium">
+                      {entries.length} logged
+                    </span>
+                  </div>
+
+                  {isPlanning && !plan ? (
+                    <div className="py-2 flex items-center gap-2 text-sm text-white/80">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#F08C7B]" />
+                      <span>Analyzing your home routine…</span>
+                    </div>
+                  ) : (
+                    <>
+                      <h2 className="text-[17px] font-bold leading-snug">
+                        {plan?.pulseHeadline || "Keep your home cared for inside 90 days"}
+                      </h2>
+                      <p className="mt-1 text-[12px] text-white/80 leading-relaxed">
+                        {plan?.pulseSubtext ||
+                          "Log 1–2 recent UC or local services above to get timely, spam-free cross-category reminders."}
+                      </p>
+                    </>
+                  )}
+
+                  <div className="mt-3 flex items-center justify-between text-[11px] pt-2.5 border-t border-white/10">
+                    <div className="flex items-center gap-3 text-white/85">
+                      <span>UC: <strong>{ucCount}</strong></span>
+                      <span>Local: <strong>{localCount}</strong></span>
+                    </div>
+                    {entries.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowDemoSheet(true)}
+                        className="inline-flex items-center gap-1 font-semibold text-[#FFD7CC] hover:text-white"
+                      >
+                        Try Sample Home <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("log")}
+                        className="inline-flex items-center gap-1 font-semibold text-[#FFD7CC] hover:text-white"
+                      >
+                        View Timeline <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Guardrail / Error Alert Banners */}
+              {guardrailNote && (
+                <div className="mx-4 mb-3 rounded-xl bg-[#FFF6ED] border border-[#F5D0A9] p-3 flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-[#B85D19] shrink-0 mt-0.5" />
+                  <div className="flex-1 text-[12px] text-[#7A3B0E] leading-relaxed">
+                    {guardrailNote}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGuardrailNote(null)}
+                    className="text-[#9E5A27]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {errorMsg && (
+                <div className="mx-4 mb-3 rounded-xl bg-red-50 border border-red-200 p-3 flex items-center justify-between gap-2 text-[12px] text-red-700">
+                  <span>{errorMsg}</span>
+                  <button
+                    type="button"
+                    onClick={() => refreshPlan(entries, city, householdType, dismissedCategories)}
+                    className="font-semibold underline shrink-0"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {/* ==================== 8-TILE CORE CATEGORY GRID (Exact UC Grid Styling) ==================== */}
+              <section className="px-4 pt-1 pb-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="text-[15px] font-bold text-[#161616]">
+                    Your Home Care Map
+                  </h3>
+                  <span className="text-[11px] text-[#6E6E73]">
+                    Tap any tile to quick-log
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-x-2.5 gap-y-3.5">
+                  {CORE_CATALOG.map((cat) => {
+                    const badge = tileStatusMap[cat.id];
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          setInputText(`UC ${cat.examples[0]} done last month`)
+                        }
+                        className="flex flex-col items-center text-center group"
+                      >
+                        <div className="relative w-full aspect-square rounded-2xl bg-[#F6F6F7] group-hover:bg-[#EFEFF2] transition flex items-center justify-center p-2">
+                          <CategoryIcon id={cat.id} className="w-7 h-7" />
+                          {/* Floating Pill Tag (Mirrors UC's '44 mins' / '59 mins' pill!) */}
+                          <span
+                            className={`absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-[2px] rounded-full text-[9.5px] font-bold shadow-sm border ${
+                              badge.tone === "due"
+                                ? "bg-[#FDEEEB] text-[#C54E3C] border-[#F6C8BE]"
+                                : badge.tone === "done"
+                                  ? "bg-white text-[#0F7B53] border-emerald-100"
+                                  : "bg-white text-[#6E6E73] border-neutral-100"
+                            }`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                        <span className="mt-3 text-[11px] leading-[1.25] font-medium text-[#1F1F1F] line-clamp-2">
+                          {cat.shortName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <div className="h-2 bg-[#F4F4F5]" />
+
+              {/* ==================== SMART 90-DAY REMINDERS (BO 1 CORE) ==================== */}
+              <section className="px-4 py-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 className="text-[17px] font-extrabold text-[#161616] tracking-tight">
+                      Next 90-Day Reminders
+                    </h3>
+                    <p className="text-[11.5px] text-[#6E6E73]">
+                      Max 2 cross-category cues · Never repeats recent jobs
+                    </p>
+                  </div>
+                  {isPlanning && (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#E16956]" />
+                  )}
+                </div>
+
+                {plan && plan.reminders.length > 0 ? (
+                  <div className="space-y-3">
+                    {plan.reminders.map((rem) => (
+                      <div
+                        key={rem.categoryId}
+                        className="rounded-2xl border border-neutral-200/90 bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="w-11 h-11 rounded-xl bg-[#F6F6F7] flex items-center justify-center shrink-0">
+                            <CategoryIcon id={rem.categoryId} className="w-6 h-6" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10.5px] font-bold uppercase tracking-wide text-[#C54E3C]">
+                                {rem.categoryName}
+                              </span>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F6F6F7] text-[#555] shrink-0">
+                                {rem.typicalCycle}
+                              </span>
+                            </div>
+                            <h4 className="text-[15px] font-bold text-[#161616] mt-0.5">
+                              {rem.suggestedService}
+                            </h4>
+                            <p className="text-[12.5px] text-[#4A4A4F] leading-relaxed mt-1">
+                              {rem.whyNow}
+                            </p>
+
+                            <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F7B53]">
+                              <Clock className="w-3 h-3" />
+                              <span>{rem.timingWindow}</span>
+                            </div>
+
+                            {/* Offline-to-UC Awareness Tag (PO 1.2) */}
+                            {rem.offlineBridgeNote && (
+                              <div className="mt-2.5 rounded-lg bg-[#F5F3FF] border border-[#E5DEFF] px-2.5 py-1.5 text-[11.5px] text-[#4C2FA0] leading-snug">
+                                <strong>Good to know:</strong> {rem.offlineBridgeNote}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Interactive Actions (Handoff to UC OR Live AI Recalculation) */}
+                        <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center gap-2">
+                          <a
+                            href={rem.exploreUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#161616] hover:bg-[#303030] text-white text-[12px] font-semibold py-2 px-3 rounded-xl transition"
+                          >
+                            <span>Explore on UC</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            disabled={isPlanning}
+                            onClick={() => handleMarkDoneLocally(rem)}
+                            className="inline-flex items-center gap-1 bg-[#F6F6F7] hover:bg-neutral-200/80 text-[#161616] text-[11.5px] font-semibold py-2 px-2.5 rounded-xl transition"
+                          >
+                            <Check className="w-3.5 h-3.5 text-[#0F7B53]" />
+                            <span>Done locally</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isPlanning}
+                            onClick={() => handleDismissReminder(rem)}
+                            className="text-[11.5px] font-medium text-[#6E6E73] hover:text-[#161616] px-2 py-2 rounded-xl transition"
+                            title="Skip this reminder"
+                          >
+                            Skip
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-[#F8F8F9] border border-dashed border-neutral-300 p-5 text-center">
+                    <CheckCircle2 className="w-7 h-7 text-[#0F7B53] mx-auto mb-2" />
+                    <p className="text-[13.5px] font-bold text-[#161616]">
+                      No overdue reminders right now
+                    </p>
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
+                      You can reset skipped categories or log another home job above anytime.
+                    </p>
+                    {dismissedCategories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDismissedCategories([]);
+                          refreshPlan(entries, city, householdType, []);
+                        }}
+                        className="mt-3 text-[12px] font-semibold text-[#C54E3C] underline"
+                      >
+                        Restore skipped reminders
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              <div className="h-2 bg-[#F4F4F5]" />
+
+              {/* ==================== RECENT CARE LOG PREVIEW ==================== */}
+              <section className="px-4 py-4">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-[16px] font-extrabold text-[#161616]">
+                    My Home Care Log
+                  </h3>
+                  {entries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("log")}
+                      className="text-[12px] font-semibold text-[#C54E3C]"
+                    >
+                      See all ({entries.length})
+                    </button>
+                  )}
+                </div>
+
+                {/* Transparent In-App Auto-Population Framing */}
+                <p className="text-[11.5px] text-[#6E6E73] mb-3 bg-[#F7F7F8] rounded-xl px-3 py-2 flex items-start gap-2">
+                  <Info className="w-3.5 h-3.5 text-[#6E6E73] shrink-0 mt-0.5" />
+                  <span>
+                    In-app, completed UC bookings auto-populate here. In this standalone MVP, log any UC or local service above in 1 line.
+                  </span>
+                </p>
+
+                {entries.length === 0 ? (
+                  <div className="rounded-2xl border border-neutral-200 p-4 text-center">
+                    <p className="text-[13px] font-semibold text-[#161616]">
+                      Your care timeline is empty
+                    </p>
+                    <p className="text-[12px] text-[#6E6E73] mt-1">
+                      Type a recent service above or load a realistic sample household to test live AI reminders.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoSheet(true)}
+                      className="mt-3 inline-flex items-center gap-1.5 bg-[#FDEEEB] text-[#C54E3C] text-[12px] font-bold px-4 py-2 rounded-full"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      Load Sample Household
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {entries.slice(0, 3).map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl border border-neutral-200/80 bg-white p-3 flex items-center gap-3"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-[#F6F6F7] flex items-center justify-center shrink-0">
+                          <CategoryIcon id={item.categoryId} className="w-5 h-5" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-[13.5px] font-bold text-[#161616] truncate">
+                              {item.serviceTitle}
+                            </p>
+                          </div>
+                          <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                item.provider === "Urban Company"
+                                  ? "bg-[#161616] text-white"
+                                  : "bg-[#FFF3E0] text-[#9A5B13]"
+                              }`}
+                            >
+                              {item.provider}
+                            </span>
+                            <span className="text-[11px] text-[#6E6E73]">
+                              {item.dateLabel}
+                            </span>
+                            <span className="text-[11px] font-semibold text-[#0F7B53]">
+                              · {item.goodUntilLabel}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEntry(item.id)}
+                          className="p-1.5 text-neutral-400 hover:text-red-500 transition"
+                          title="Delete entry"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {/* ==================== TIMELINE TAB ==================== */}
+          {activeTab === "log" && (
+            <div className="px-4 pt-5 pb-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-[20px] font-extrabold text-[#161616]">
+                    My Home Care Log
+                  </h2>
+                  <p className="text-[12px] text-[#6E6E73]">
+                    {city} · {householdType}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoSheet(true)}
+                  className="text-[12px] font-bold text-[#C54E3C] bg-[#FDEEEB] px-3 py-1.5 rounded-full"
+                >
+                  Samples
+                </button>
+              </div>
+
+              {/* Split Summary */}
+              <div className="grid grid-cols-2 gap-2.5 mb-4">
+                <div className="rounded-2xl bg-[#161616] text-white p-3.5">
+                  <p className="text-[11px] text-white/70 font-medium">Urban Company</p>
+                  <p className="text-[22px] font-extrabold mt-0.5">{ucCount}</p>
+                  <p className="text-[10.5px] text-white/65">Auto-tracked in-app</p>
+                </div>
+                <div className="rounded-2xl bg-[#FFF6EB] border border-[#F5DFC4] text-[#7D4912] p-3.5">
+                  <p className="text-[11px] font-medium opacity-80">Local / Offline</p>
+                  <p className="text-[22px] font-extrabold mt-0.5">{localCount}</p>
+                  <p className="text-[10.5px] opacity-75">Added via 1-line AI</p>
+                </div>
+              </div>
+
+              {/* Quick Add Form */}
+              <form
+                onSubmit={(e) => handleLogSubmit(e)}
+                className="mb-4 bg-[#F6F6F7] rounded-2xl p-2 flex items-center gap-2 border border-neutral-200"
+              >
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Add UC or local job in 1 line..."
+                  className="flex-1 bg-transparent px-2 text-[13px] focus:outline-none"
+                  disabled={isParsing}
+                />
+                <button
+                  type="submit"
+                  disabled={isParsing}
+                  className="bg-[#161616] text-white text-[12px] font-semibold px-3.5 py-2 rounded-xl"
+                >
+                  {isParsing ? "..." : "Add"}
+                </button>
+              </form>
+
+              {entries.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-neutral-300 p-8 text-center">
+                  <p className="text-[14px] font-bold text-[#161616]">No services logged yet</p>
+                  <p className="text-[12px] text-[#6E6E73] mt-1">
+                    Add your first service above or load a sample household.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {entries.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl border border-neutral-200 p-3.5 flex items-start gap-3"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-[#F6F6F7] flex items-center justify-center shrink-0">
+                        <CategoryIcon id={item.categoryId} className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[14px] font-bold text-[#161616]">
+                          {item.serviceTitle}
+                        </p>
+                        <p className="text-[11.5px] text-[#6E6E73]">{item.categoryName}</p>
+                        <div className="flex items-center flex-wrap gap-1.5 mt-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              item.provider === "Urban Company"
+                                ? "bg-[#161616] text-white"
+                                : "bg-[#FFF3E0] text-[#9A5B13]"
+                            }`}
+                          >
+                            {item.provider}
+                          </span>
+                          <span className="text-[11px] text-[#6E6E73]">{item.dateLabel}</span>
+                          <span className="text-[11px] font-semibold text-[#0F7B53]">
+                            · {item.goodUntilLabel}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEntry(item.id)}
+                        className="p-1.5 text-neutral-400 hover:text-red-500"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ==================== PUBLIC CORE CATALOG TAB ==================== */}
+          {activeTab === "catalog" && (
+            <div className="px-4 pt-5 pb-6">
+              <h2 className="text-[20px] font-extrabold text-[#161616]">
+                Public UC Core Catalog
+              </h2>
+              <p className="text-[12px] text-[#6E6E73] mt-1 mb-4 leading-relaxed">
+                Grounded solely on publicly known Urban Company core home & salon categories and standard Indian care cycles (excludes InstaHelp and site-visit painting/wall panels).
+              </p>
+
+              <div className="space-y-3">
+                {CORE_CATALOG.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="rounded-2xl border border-neutral-200 p-3.5 bg-white"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#F6F6F7] flex items-center justify-center shrink-0">
+                        <CategoryIcon id={cat.id} className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-[14px] font-bold text-[#161616]">{cat.name}</h3>
+                          <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#F6F6F7] text-[#444]">
+                            {cat.cycleLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11.5px] text-[#6E6E73] mt-0.5">
+                          Peak: {cat.seasonalPeaks.join(" · ")}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {cat.examples.map((ex) => (
+                        <span
+                          key={ex}
+                          className="text-[11px] bg-[#F8F8F9] border border-neutral-200/70 text-[#333] px-2 py-0.5 rounded-lg"
+                        >
+                          {ex}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ==================== ABOUT MVP / GUARDRAILS TAB ==================== */}
+          {activeTab === "about" && (
+            <div className="px-4 pt-5 pb-6 space-y-4">
+              <div>
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FDEEEB] text-[#C54E3C]">
+                  Consumer Growth MVP · BO 1
+                </span>
+                <h2 className="text-[20px] font-extrabold text-[#161616] mt-2">
+                  My Home Care Log & Smart Maintenance Tracker
+                </h2>
+                <p className="text-[12.5px] text-[#555] mt-1 leading-relaxed">
+                  Designed to improve <strong>90-Day Core Repeat Booking Rate</strong> by turning post-visit silence into timely, spam-free cross-category recall (<strong>PO 1.1</strong> & <strong>PO 1.2</strong>).
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#F7F7F8] p-4 space-y-2.5 text-[12.5px] text-[#333]">
+                <h3 className="font-bold text-[#161616] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#E16956]" />
+                  What Makes It AI-Native
+                </h3>
+                <p>
+                  <strong>1. Zero-Form 1-Line Ingestion:</strong> Parses messy English or Hinglish notes into structured UC vs. Local timeline records automatically.
+                </p>
+                <p>
+                  <strong>2. Contextual Cross-Category Reasoning:</strong> Connects logged history, city seasonality, and household profile to surface max 2 non-spammy reminders inside 90 days—never nagging for recently completed jobs.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2 text-[12.5px] text-emerald-950">
+                <h3 className="font-bold flex items-center gap-1.5 text-emerald-900">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                  MVP Guardrails & Privacy
+                </h3>
+                <ul className="list-disc pl-4 space-y-1">
+                  <li>Does <strong>not</strong> scrape Urban Company or access private accounts.</li>
+                  <li>Does <strong>not</strong> book slots, message pros, or quote live prices.</li>
+                  <li>Collects <strong>zero PII</strong> (no name, email, phone, or street address)—saved only locally in your browser.</li>
+                  <li>No discounts, coupons, or cashback levers—pure customer-side recall.</li>
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ==================== STICKY BOTTOM NAV (Mirrors UC App Bottom Tabs) ==================== */}
+        <nav className="sticky bottom-0 left-0 right-0 bg-white border-t border-neutral-200/80 px-2 py-2 flex items-center justify-around z-30">
+          {[
+            { id: "home", label: "Home", icon: Home },
+            { id: "log", label: "Care Log", icon: ClipboardList },
+            { id: "catalog", label: "Catalog", icon: LayoutGrid },
+            { id: "about", label: "About", icon: ShieldCheck },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
+                  active ? "text-[#161616]" : "text-[#8E8E93] hover:text-[#444]"
+                }`}
+              >
+                <Icon
+                  className={`w-5 h-5 ${active ? "stroke-[2.4]" : "stroke-[1.8]"}`}
+                />
+                <span
+                  className={`text-[10.5px] ${
+                    active ? "font-bold text-[#161616]" : "font-medium"
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* ==================== CITY & HOUSEHOLD BOTTOM SHEET ==================== */}
+        {showContextSheet && (
+          <div className="fixed sm:absolute inset-0 z-50 bg-black/40 flex items-end justify-center">
+            <div className="w-full bg-white rounded-t-3xl p-5 max-h-[80%] overflow-y-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-[16px] font-extrabold text-[#161616]">
+                  Home Context (No Address Needed)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowContextSheet(false)}
+                  className="p-1 text-neutral-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mb-4">
+                <p className="text-[12px] font-bold text-[#555] mb-2">City (for local season)</p>
+                <div className="flex flex-wrap gap-2">
+                  {CITIES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => handleSaveContext(c, householdType)}
+                      className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border transition ${
+                        city === c
+                          ? "bg-[#161616] text-white border-[#161616]"
+                          : "bg-white text-[#333] border-neutral-200 hover:border-neutral-400"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[12px] font-bold text-[#555] mb-2">Household Profile</p>
+                <div className="grid grid-cols-1 gap-2">
+                  {HOUSEHOLD_TYPES.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => handleSaveContext(city, h)}
+                      className={`px-3.5 py-2.5 rounded-xl text-left text-[13px] font-semibold border flex items-center justify-between ${
+                        householdType === h
+                          ? "bg-[#FDEEEB] text-[#C54E3C] border-[#E16956]"
+                          : "bg-white text-[#222] border-neutral-200"
+                      }`}
+                    >
+                      <span>{h}</span>
+                      {householdType === h && <Check className="w-4 h-4" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== SAMPLE HOUSEHOLD SHEET ==================== */}
+        {showDemoSheet && (
+          <div className="fixed sm:absolute inset-0 z-50 bg-black/40 flex items-end justify-center">
+            <div className="w-full bg-white rounded-t-3xl p-5 max-h-[82%] overflow-y-auto">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="text-[16px] font-extrabold text-[#161616]">
+                  Try a Sample Household
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoSheet(false)}
+                  className="p-1 text-neutral-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-[12px] text-[#6E6E73] mb-4">
+                Simulates how completed UC bookings auto-populate in-app alongside local jobs.
+              </p>
+
+              <div className="space-y-2.5">
+                {DEMO_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleLoadPreset(preset)}
+                    className="w-full text-left rounded-2xl border border-neutral-200 hover:border-[#E16956] p-3.5 transition"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[13.5px] font-bold text-[#161616]">
+                        {preset.label}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#C54E3C]">
+                        Load →
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[#6E6E73] mt-1">{preset.summary}</p>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="mt-4 w-full py-2.5 rounded-xl bg-[#F6F6F7] text-[12.5px] font-semibold text-[#444] hover:bg-neutral-200 transition"
+              >
+                Start Fresh (Empty Log)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,199 @@
+[
+  {
+    "id": "womens_salon",
+    "name": "Women's Salon & Spa",
+    "shortName": "Women's Salon & Spa",
+    "group": "Grooming",
+    "typicalCycleMonths": 1.5,
+    "cycleLabel": "Every 4-6 wks",
+    "seasonalPeaks": [
+      "All year",
+      "Festive",
+      "Wedding season"
+    ],
+    "householdFit": [
+      "Solo Renter",
+      "Nuclear Family",
+      "Living with Parents"
+    ],
+    "examples": [
+      "Waxing & threading",
+      "Facial & cleanup",
+      "Manicure & pedicure",
+      "Haircut & styling",
+      "Spa massage"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "mens_salon",
+    "name": "Men's Salon & Grooming",
+    "shortName": "Men's Salon & Grooming",
+    "group": "Grooming",
+    "typicalCycleMonths": 1.5,
+    "cycleLabel": "Every 4-6 wks",
+    "seasonalPeaks": [
+      "All year",
+      "Festive",
+      "Wedding season"
+    ],
+    "householdFit": [
+      "Solo Renter",
+      "Nuclear Family",
+      "Living with Parents"
+    ],
+    "examples": [
+      "Haircut & beard styling",
+      "Kid's haircut",
+      "Head massage",
+      "Detan & cleanup"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "bathroom_kitchen_clean",
+    "name": "Bathroom & Kitchen Cleaning",
+    "shortName": "Bathroom & Kitchen Clean",
+    "group": "Cleaning",
+    "typicalCycleMonths": 3,
+    "cycleLabel": "Every 2-3 mos",
+    "seasonalPeaks": [
+      "Monsoon",
+      "Post-Monsoon",
+      "Festive",
+      "Pre-Summer"
+    ],
+    "householdFit": [
+      "Solo Renter",
+      "Nuclear Family",
+      "Living with Parents"
+    ],
+    "examples": [
+      "Intense bathroom deep clean",
+      "Kitchen chimney & stove degreasing",
+      "Full kitchen deep clean"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "sofa_carpet_clean",
+    "name": "Sofa & Carpet Cleaning",
+    "shortName": "Sofa & Carpet Cleaning",
+    "group": "Cleaning",
+    "typicalCycleMonths": 6,
+    "cycleLabel": "Every 4-6 mos",
+    "seasonalPeaks": [
+      "Post-Monsoon",
+      "Festive",
+      "Winter"
+    ],
+    "householdFit": [
+      "Nuclear Family",
+      "Living with Parents",
+      "Solo Renter"
+    ],
+    "examples": [
+      "Fabric sofa shampooing",
+      "Mattress deep vacuuming",
+      "Carpet & dining chair cleaning"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "ac_appliance_care",
+    "name": "AC & Appliance Repair",
+    "shortName": "AC & Appliance Care",
+    "group": "Appliances",
+    "typicalCycleMonths": 6,
+    "cycleLabel": "Every 5-6 mos",
+    "seasonalPeaks": [
+      "Pre-Summer",
+      "Summer",
+      "Winter (Geyser)"
+    ],
+    "householdFit": [
+      "Solo Renter",
+      "Nuclear Family",
+      "Living with Parents"
+    ],
+    "examples": [
+      "Split/Window AC foam-jet service",
+      "Geyser heating check & descaling",
+      "Washing machine & fridge servicing"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "plumber_electrician",
+    "name": "Electrician, Plumber & Carpenter",
+    "shortName": "Plumber & Electrician",
+    "group": "Repairs",
+    "typicalCycleMonths": 4,
+    "cycleLabel": "As needed / 4m",
+    "seasonalPeaks": [
+      "Monsoon",
+      "Winter",
+      "All year"
+    ],
+    "householdFit": [
+      "Solo Renter",
+      "Nuclear Family",
+      "Living with Parents"
+    ],
+    "examples": [
+      "Tap/mixer leak fix",
+      "Switchboard & fan check",
+      "Drain blockage clearing",
+      "Door hinge & lock repair"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "ro_purifier",
+    "name": "RO Water Purifier Service",
+    "shortName": "RO Water Purifier",
+    "group": "Appliances",
+    "typicalCycleMonths": 6,
+    "cycleLabel": "Every 4-6 mos",
+    "seasonalPeaks": [
+      "Monsoon",
+      "Summer",
+      "All year"
+    ],
+    "householdFit": [
+      "Nuclear Family",
+      "Living with Parents",
+      "Solo Renter"
+    ],
+    "examples": [
+      "RO filter & sediment cartridge replacement",
+      "TDS water quality check",
+      "UV purifier servicing"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  },
+  {
+    "id": "pest_control",
+    "name": "Pest Control",
+    "shortName": "Pest Control",
+    "group": "Cleaning",
+    "typicalCycleMonths": 6,
+    "cycleLabel": "Every 6 mos",
+    "seasonalPeaks": [
+      "Pre-Monsoon",
+      "Monsoon",
+      "Pre-Summer"
+    ],
+    "householdFit": [
+      "Nuclear Family",
+      "Living with Parents",
+      "Solo Renter"
+    ],
+    "examples": [
+      "Cockroach & ant gel treatment",
+      "Kitchen pest protection",
+      "Bedbug & termite inspection"
+    ],
+    "exploreUrl": "https://www.urbancompany.com"
+  }
+]
